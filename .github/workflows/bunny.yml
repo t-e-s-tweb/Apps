@@ -1,0 +1,71 @@
+
+name: Build bunnylock
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+# 最小权限：只允许读取仓库内容
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. 拉取源码
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          repository: btsearch/bunnylock
+          # Checkout the branch being built, not always main
+          ref: main
+          submodules: 'recursive'
+          fetch-depth: '0'
+
+      # 2. 验证 Gradle Wrapper JAR 官方 SHA-256
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v6
+
+      # 3. 配置 Java 环境
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      # 4. 从 Google 官方下载 Android SDK Command-line Tools
+      - name: Setup Android SDK (Official Google Download)
+        run: |
+          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o cmdline-tools.zip
+
+          mkdir -p $ANDROID_HOME/cmdline-tools
+          unzip -q cmdline-tools.zip -d $ANDROID_HOME/cmdline-tools
+          mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
+
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
+
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+
+      # 5. 安装指定版本 NDK 和 CMake
+      - name: Install NDK and CMake
+        run: |
+          yes | sdkmanager "ndk;29.0.14206865"
+          yes | sdkmanager "cmake;3.22.1"
+
+      # 6. 赋予 Gradle Wrapper 执行权限
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      # 7. 编译 Release APK
+      - name: Build Release APK
+        run: ./gradlew assembleRelease
+
+      # 8. 上传生成的 APK
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: bunnylock-release
+          path: app/build/outputs/apk/release/*.apk
