@@ -22,7 +22,7 @@ jobs:
         with:
           repository: tswistak/Battery-Monitor
           # Checkout the branch being built, not always main
-          ref: feat/new-ui
+          ref: master
           submodules: 'recursive'
           fetch-depth: '0'
       - name: Enable Gradle caching
